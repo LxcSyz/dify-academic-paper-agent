@@ -1,0 +1,21 @@
+# Core test runner & reporting
+pytest>=8.0.0
+allure-pytest>=2.13.5
+
+# UI Automation
+playwright>=1.45.0
+pytest-playwright>=0.5.0
+greenlet==3.1.1
+
+# HTTP & SSE Client
+httpx>=0.27.0
+
+# Config & Data
+python-dotenv>=1.0.1
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+PyYAML>=6.0.1
+
+# Local Mock LLM Server (OpenAI-compatible)
+fastapi>=0.111.0
+uvicorn>=0.30.0

@@ -1,0 +1,22 @@
+# Secrets & local environment
+.env
+*.local
+
+# Python artifacts
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Test reports & generated downloads / personal papers
+reports/
+downloads/
+*.docx
+*.doc
+*.pdf
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
