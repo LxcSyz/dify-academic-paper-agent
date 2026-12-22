@@ -1,0 +1,110 @@
+name: Academic Agent CI & Allure Report
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # 每周一北京时间 09:00 自动定时巡检
+    - cron: '0 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  l1-tools-and-guardrails:
+    name: L1 Tools & Docx Guardrails (Pytest + Allure)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Static syntax & bytecode check
+        run: |
+          python -m compileall -q agent config core pages tests
+
+      - name: Start FastAPI academic tools server (port 18000)
+        run: |
+          nohup python -m uvicorn agent.tools_server:app --host 127.0.0.1 --port 18000 > /tmp/tools_server.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:18000/health > /dev/null; then
+              echo "Academic tools server is healthy."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Tools server failed to start:"
+          cat /tmp/tools_server.log
+          exit 1
+
+      - name: Run L1 API & .docx guardrail test suite
+        id: pytest
+        run: |
+          mkdir -p reports/allure-results
+          pytest tests/api/test_academic_paper_tools_and_docx_guardrails.py \
+            --junitxml=reports/l1-junit.xml \
+            --alluredir=reports/allure-results \
+            --clean-alluredir
+
+      - name: Generate Allure HTML report & Job Summary
+        if: always()
+        run: |
+          npx --yes allure-commandline@2.32.0 generate reports/allure-results -o reports/allure-report --clean
+          python - <<'PY'
+          import json, pathlib, os
+
+          summary_file = pathlib.Path("reports/allure-report/widgets/summary.json")
+          lines = ["## Academic Paper Agent CI — L1 自动化测试报告", ""]
+          if summary_file.exists():
+              data = json.loads(summary_file.read_text(encoding="utf-8"))
+              stat = data.get("statistic", {})
+              time_info = data.get("time", {})
+              duration_s = round(time_info.get("duration", 0) / 1000.0, 2)
+              lines += [
+                  "| Total | Passed | Failed | Broken | Skipped | Duration |",
+                  "| :---: | :---: | :---: | :---: | :---: | :---: |",
+                  f"| {stat.get('total', 0)} | {stat.get('passed', 0)} | {stat.get('failed', 0)} | {stat.get('broken', 0)} | {stat.get('skipped', 0)} | {duration_s}s |",
+                  "",
+                  "- **覆盖范围**：多源文献并发检索与 `GB/T 7714` 引文校验、知网 13 字规则与内部自重复查重、AIGC 率区分度、`.docx` 6 项排版/角标/不覆盖原文件代码级护栏。",
+                  "- **在线 Allure 报告**：`https://lxcsyz.github.io/dify-academic-paper-agent/`",
+              ]
+          else:
+              lines.append("Allure summary.json 未生成，请检查上方执行日志。")
+
+          gh_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if gh_summary:
+              with open(gh_summary, "a", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload JUnit & Allure HTML Report Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: academic-agent-allure-report
+          path: |
+            reports/l1-junit.xml
+            reports/allure-results/
+            reports/allure-report/
+          retention-days: 14
+
+      - name: Deploy Allure HTML Report to GitHub Pages
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./reports/allure-report
+          commit_message: "ci: update Allure HTML report (${{ github.sha }})"

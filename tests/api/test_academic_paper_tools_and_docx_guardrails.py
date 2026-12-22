@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 import subprocess
+import sys
+import tempfile
 
 import allure
 import httpx
@@ -110,15 +113,29 @@ class TestAcademicToolsAndDocxGuardrails:
         )
         assert script_path.exists()
 
-        # 复制最新脚本到沙盒执行全套红线验证并清理临时文件
-        subprocess.run(
-            ["docker", "cp", str(script_path), "docker-local_sandbox-1:/tmp/test_docx_proc.py"],
-            check=True,
-        )
-        verify_code = r"""
-import docx, json, subprocess, hashlib, pathlib
+        # 自动适配运行环境：若本机存在 Dify 沙盒容器则在容器内验收；否则在 CI / 本机 Python 环境直接执行
+        use_docker = False
+        if shutil.which("docker"):
+            probe = subprocess.run(
+                ["docker", "inspect", "-f", "{{.State.Running}}", "docker-local_sandbox-1"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            use_docker = probe.returncode == 0 and probe.stdout.strip().lower() == "true"
+
+        verify_template = r"""
+import docx, json, subprocess, hashlib, pathlib, sys
 from docx.shared import Pt, Cm
 from docx.oxml.ns import qn
+
+work_dir = pathlib.Path(sys.argv[1])
+proc_script = pathlib.Path(sys.argv[2])
+sample_docx = work_dir / 'pytest_sample.docx'
+edits_json = work_dir / 'pytest_edits.json'
+out1_docx = work_dir / 'pytest_sample_out.docx'
+out2_docx = work_dir / 'pytest_sample_out2.docx'
+fake_doc = work_dir / 'fake.doc'
 
 d = docx.Document()
 d.add_heading('第一章 绪论', level=1)
@@ -134,11 +151,11 @@ d.add_paragraph('图3-4AI数字陪伴模块用例图')
 d.add_paragraph('本课题......')
 d.add_heading('参考文献', level=1)
 d.add_paragraph('[1]杜鹏,安瑞霞.数字鸿沟研究[J].人口与经济,2022,(04):78-91.')
-d.save('/tmp/pytest_sample.docx')
-orig_md5 = hashlib.md5(pathlib.Path('/tmp/pytest_sample.docx').read_bytes()).hexdigest()
+d.save(str(sample_docx))
+orig_md5 = hashlib.md5(sample_docx.read_bytes()).hexdigest()
 
 # 1. inspect 精简输出与多类问题识别
-ins = json.loads(subprocess.check_output(['python3', '/tmp/test_docx_proc.py', 'inspect', '--input', '/tmp/pytest_sample.docx'], text=True))
+ins = json.loads(subprocess.check_output([sys.executable, str(proc_script), 'inspect', '--input', str(sample_docx)], text=True))
 assert 'paragraphs' not in ins, 'inspect stdout 不应包含完整 paragraphs 以免撑爆 Token'
 issue_types = {i['type'] for i in ins['detected_issues']}
 assert 'AIGC_HIGH_RISK' in issue_types
@@ -150,8 +167,8 @@ assert pathlib.Path(ins['full_cache_path']).exists()
 
 # 2. 红线 1：禁止覆盖原文件
 edits_same = {'edits': [{'paragraph_index': 4, 'new_text': '图3-4 AI数字陪伴模块用例图'}]}
-pathlib.Path('/tmp/pytest_edits.json').write_text(json.dumps(edits_same, ensure_ascii=False), encoding='utf-8')
-p_same = subprocess.run(['python3', '/tmp/test_docx_proc.py', 'apply', '--input', '/tmp/pytest_sample.docx', '--edits', '/tmp/pytest_edits.json', '--output', '/tmp/pytest_sample.docx'], capture_output=True, text=True)
+edits_json.write_text(json.dumps(edits_same, ensure_ascii=False), encoding='utf-8')
+p_same = subprocess.run([sys.executable, str(proc_script), 'apply', '--input', str(sample_docx), '--edits', str(edits_json), '--output', str(sample_docx)], capture_output=True, text=True)
 assert p_same.returncode != 0, '覆盖原文件必须被拦截'
 
 # 3. 红线 2/3/5：拦截改标题、拦截丢 [1] 角标、正常保样式改写并生成字数预警
@@ -161,46 +178,64 @@ edits_mix = {'edits': [
     {'paragraph_index': 4, 'new_text': '图3-4 AI数字陪伴模块用例图（此处额外补充一大段用于触发超过百分之二十字数波动预警的说明文本）'},
     {'paragraph_index': 7, 'new_text': '[1]杜鹏,安瑞霞.数字鸿沟研究[J].人口与经济,2022(4):78-91.'},
 ]}
-pathlib.Path('/tmp/pytest_edits.json').write_text(json.dumps(edits_mix, ensure_ascii=False), encoding='utf-8')
-app = json.loads(subprocess.check_output(['python3', '/tmp/test_docx_proc.py', 'apply', '--input', '/tmp/pytest_sample.docx', '--edits', '/tmp/pytest_edits.json', '--output', '/tmp/pytest_sample_out.docx'], text=True))
+edits_json.write_text(json.dumps(edits_mix, ensure_ascii=False), encoding='utf-8')
+app = json.loads(subprocess.check_output([sys.executable, str(proc_script), 'apply', '--input', str(sample_docx), '--edits', str(edits_json), '--output', str(out1_docx)], text=True))
 assert app['blocked_count'] == 2, app
 assert app['applied_count'] == 2, app
 assert len(app['layout_warnings']) >= 1, app
 
 # 4. 正常保留 [1] 角标修改 P1 并校验字体/字号/缩进保真
 edits_ok = {'edits': [{'paragraph_index': 1, 'new_text': '近年深度神经网络与大语言模型在语义理解任务上取得显著进展[1]。'}]}
-pathlib.Path('/tmp/pytest_edits.json').write_text(json.dumps(edits_ok, ensure_ascii=False), encoding='utf-8')
-app2 = json.loads(subprocess.check_output(['python3', '/tmp/test_docx_proc.py', 'apply', '--input', '/tmp/pytest_sample.docx', '--edits', '/tmp/pytest_edits.json', '--output', '/tmp/pytest_sample_out2.docx'], text=True))
+edits_json.write_text(json.dumps(edits_ok, ensure_ascii=False), encoding='utf-8')
+app2 = json.loads(subprocess.check_output([sys.executable, str(proc_script), 'apply', '--input', str(sample_docx), '--edits', str(edits_json), '--output', str(out2_docx)], text=True))
 assert app2['applied_count'] == 1
-out_doc = docx.Document('/tmp/pytest_sample_out2.docx')
+out_doc = docx.Document(str(out2_docx))
 p1_out = out_doc.paragraphs[1]
 assert round(p1_out.paragraph_format.first_line_indent.cm, 2) == 0.74
 assert p1_out.runs[0]._element.rPr.rFonts.get(qn('w:eastAsia')) == '宋体'
 assert p1_out.runs[0].font.size.pt == 12.0
-assert hashlib.md5(pathlib.Path('/tmp/pytest_sample.docx').read_bytes()).hexdigest() == orig_md5
+assert hashlib.md5(sample_docx.read_bytes()).hexdigest() == orig_md5
 
 # 5. 非 .docx 后缀拦截
-p_bad = subprocess.run(['python3', '/tmp/test_docx_proc.py', 'inspect', '--input', '/tmp/fake.doc'], capture_output=True, text=True)
+p_bad = subprocess.run([sys.executable, str(proc_script), 'inspect', '--input', str(fake_doc)], capture_output=True, text=True)
 assert p_bad.returncode != 0
 print('ALL_GUARDRAILS_VERIFIED')
 """
-        try:
-            res = subprocess.run(
-                ["docker", "exec", "docker-local_sandbox-1", "python3", "-c", verify_code],
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            assert res.returncode == 0, f"STDOUT: {res.stdout}\nSTDERR: {res.stderr}"
-            assert "ALL_GUARDRAILS_VERIFIED" in res.stdout
-        finally:
+        if use_docker:
             subprocess.run(
-                [
-                    "docker", "exec", "-u", "0", "docker-local_sandbox-1",
-                    "rm", "-f",
-                    "/tmp/test_docx_proc.py", "/tmp/pytest_sample.docx",
-                    "/tmp/pytest_sample_out.docx", "/tmp/pytest_sample_out2.docx",
-                    "/tmp/pytest_edits.json",
-                ],
-                check=False,
+                ["docker", "cp", str(script_path), "docker-local_sandbox-1:/tmp/test_docx_proc.py"],
+                check=True,
             )
+            try:
+                res = subprocess.run(
+                    [
+                        "docker", "exec", "docker-local_sandbox-1",
+                        "python3", "-c", verify_template, "/tmp", "/tmp/test_docx_proc.py",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                assert res.returncode == 0, f"STDOUT: {res.stdout}\nSTDERR: {res.stderr}"
+                assert "ALL_GUARDRAILS_VERIFIED" in res.stdout
+            finally:
+                subprocess.run(
+                    [
+                        "docker", "exec", "-u", "0", "docker-local_sandbox-1",
+                        "rm", "-f",
+                        "/tmp/test_docx_proc.py", "/tmp/pytest_sample.docx",
+                        "/tmp/pytest_sample_out.docx", "/tmp/pytest_sample_out2.docx",
+                        "/tmp/pytest_edits.json",
+                    ],
+                    check=False,
+                )
+        else:
+            with tempfile.TemporaryDirectory(prefix="docx_guardrails_") as tmp_dir:
+                res = subprocess.run(
+                    [sys.executable, "-c", verify_template, tmp_dir, str(script_path)],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                assert res.returncode == 0, f"STDOUT: {res.stdout}\nSTDERR: {res.stderr}"
+                assert "ALL_GUARDRAILS_VERIFIED" in res.stdout

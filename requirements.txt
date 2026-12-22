@@ -19,3 +19,6 @@ PyYAML>=6.0.1
 # Local Mock LLM Server (OpenAI-compatible)
 fastapi>=0.111.0
 uvicorn>=0.30.0
+
+# Word (.docx) Guardrail Verification
+python-docx>=1.1.0

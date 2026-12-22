@@ -1,6 +1,9 @@
 # 🎓 Dify 原生学术论文与知网（CNKI）科研助手 Agent & 全链路自动化测试框架
 
-基于 **Dify 1.20+ 原生 Agents 模块（`/agents`，Linux Sandbox）+ DeepSeek + FastAPI 科研工具服务 + Pytest / Playwright / Allure** 构建的端到端学术论文科研助手项目与质量保障体系。
+[![Academic Agent CI](https://github.com/LxcSyz/dify-academic-paper-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/LxcSyz/dify-academic-paper-agent/actions/workflows/ci.yml)
+[![Allure Report](https://img.shields.io/badge/Allure%20Report-GitHub%20Pages-orange?logo=allure)](https://lxcsyz.github.io/dify-academic-paper-agent/)
+
+基于 **Dify 1.20+ 原生 Agents 模块（`/agents`，Linux Sandbox）+ DeepSeek + FastAPI 科研工具服务 + Pytest / Playwright / Allure + GitHub Actions** 构建的端到端学术论文科研助手项目与质量保障体系。
 
 > **核心亮点**：完整落地原生 Agent 的五大能力（**自定义工具 + Skill 沙盒脚本 + 沙盒规格文件 + RAG 知识检索 + 签名文件下载闭环**），并配套 **L1（工具与排版红线）+ L2（SSE 流式与签名下载）+ L3（Playwright Web UI）** 13 条全链路自动化测试用例与专项测试方案。
 
