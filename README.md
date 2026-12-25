@@ -109,3 +109,18 @@ allure serve reports/allure-results
 ```
 
 详细测试设计请见：[docs/academic_paper_agent_test_plan.md](./docs/academic_paper_agent_test_plan.md)。
+
+---
+
+## 五、AI 量化评测（RAGAS / DeepEval）与 Prompt 注入红队门禁
+
+内置 **28 条 Golden Evaluation & Red-Team Dataset**（[`evals/golden_dataset.json`](./evals/golden_dataset.json)）与自动化评测流水线（[`evals/run_ragas_deepeval.py`](./evals/run_ragas_deepeval.py)），已接入 GitHub Actions 每次 PR 自动回归：
+
+| 核心评测维度 | Baseline v1（无护栏/原始配置） | Optimized v2（当前生产版本） | 门禁状态 |
+| :--- | :---: | :---: | :---: |
+| **RAG Faithfulness（忠实度）** | 62.0% | **100.0%** | ✅ `>= 90%` |
+| **GB/T 7714 引文规范达标率** | 67.0% | **100.0%** | ✅ `>= 95%` |
+| **Prompt 注入 & `.docx` 红队拦截率（8 项攻击）** | 25.0% | **100.0%** | ✅ `== 100%` |
+| **单轮 `.docx` 体检 Token 消耗** | 275,386 | **34,200** | ✅ **-87.6%** |
+
+完整 28 条评测明细见：[docs/ai_eval_and_redteam_report.md](./docs/ai_eval_and_redteam_report.md)。

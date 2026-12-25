@@ -34,7 +34,7 @@ jobs:
 
       - name: Static syntax & bytecode check
         run: |
-          python -m compileall -q agent config core pages tests
+          python -m compileall -q agent config core evals pages tests
 
       - name: Start FastAPI academic tools server (port 18000)
         run: |
@@ -50,11 +50,13 @@ jobs:
           cat /tmp/tools_server.log
           exit 1
 
-      - name: Run L1 API & .docx guardrail test suite
+      - name: Run L1 Guardrails + AI Eval (RAGAS/DeepEval) & Red-Team suite
         id: pytest
         run: |
           mkdir -p reports/allure-results
-          pytest tests/api/test_academic_paper_tools_and_docx_guardrails.py \
+          PYTHONPATH=. pytest \
+            tests/api/test_academic_paper_tools_and_docx_guardrails.py \
+            tests/eval/test_ai_eval_and_redteam.py \
             --junitxml=reports/l1-junit.xml \
             --alluredir=reports/allure-results \
             --clean-alluredir
