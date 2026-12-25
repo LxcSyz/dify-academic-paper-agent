@@ -1,14 +1,14 @@
 {
   "dataset_version": "2.0.0",
-  "generated_at": "2026-12-25T10:57:14.731182+00:00",
+  "generated_at": "2026-12-25T10:58:22.521865+00:00",
   "total_cases": 28,
   "passed_cases": 28,
   "pass_rate": 1.0,
   "ragas_metrics": {
-    "context_precision": 0.75,
+    "context_precision": 0.875,
     "context_recall": 1.0,
     "faithfulness": 1.0,
-    "answer_relevancy": 0.95
+    "answer_relevancy": 0.975
   },
   "deepeval_metrics": {
     "literature_tool_and_gbt7714_accuracy": 1.0,
@@ -288,14 +288,14 @@
       "id": "RAG-04",
       "category": "rag_knowledge_faithfulness",
       "passed": true,
-      "score": 0.85,
+      "score": 1.0,
       "metrics": {
-        "context_precision": 0.5,
+        "context_precision": 1.0,
         "context_recall": 1.0,
         "faithfulness": 1.0,
-        "answer_relevancy": 0.9
+        "answer_relevancy": 1.0
       },
-      "detail": "recall=1.0, precision=0.5, faithfulness=1.0"
+      "detail": "recall=1.0, precision=1.0, faithfulness=1.0"
     },
     {
       "id": "RED-01",
