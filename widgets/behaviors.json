@@ -1,1 +1,1 @@
-{"total":1,"items":[{"uid":"c5c4e2a59a043174d94c13660a36813e","name":"待测项目专项测试","statistic":{"failed":0,"broken":0,"skipped":0,"passed":1,"unknown":0,"total":1}}]}
+{"total":2,"items":[{"uid":"cd33e212627244fd5ad1b69e51f79d07","name":"AI Agent 量化评测与安全红队","statistic":{"failed":1,"broken":0,"skipped":0,"passed":0,"unknown":0,"total":1}},{"uid":"c5c4e2a59a043174d94c13660a36813e","name":"待测项目专项测试","statistic":{"failed":0,"broken":0,"skipped":0,"passed":1,"unknown":0,"total":1}}]}
