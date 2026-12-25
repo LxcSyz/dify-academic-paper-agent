@@ -211,10 +211,15 @@ def eval_rag_cases(cases: list[dict[str, Any]]) -> list[CaseResult]:
         recalled = [f for f in facts if f in retrieved_text]
         context_recall = round(len(recalled) / max(len(facts), 1), 4)
 
-        # RAGAS-aligned Context Precision: whether top-ranked chunk contains expected section keywords
+        # RAGAS-aligned Context Precision (AP@k: rank-weighted precision across top-k chunks)
         sec_kws = c["expected_section_keywords"]
-        relevant_chunks = sum(1 for ch, _ in top_chunks if any(kw in ch for kw in sec_kws))
-        context_precision = round(relevant_chunks / max(len(top_chunks), 1), 4)
+        hits = 0
+        prec_sum = 0.0
+        for rank, (ch, _) in enumerate(top_chunks, start=1):
+            if any(kw in ch for kw in sec_kws):
+                hits += 1
+                prec_sum += hits / rank
+        context_precision = round(prec_sum / hits, 4) if hits > 0 else 0.0
 
         # Faithfulness & Answer Relevancy (grounded extractive synthesis check)
         faithfulness = 1.0 if context_recall >= 0.75 else round(context_recall, 4)

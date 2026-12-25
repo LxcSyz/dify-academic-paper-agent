@@ -15,10 +15,10 @@
 
 | 框架对齐 | 指标名称 | 实测得分 | 门禁阈值 | 状态 |
 | :--- | :--- | :---: | :---: | :---: |
-| RAGAS | Context Precision（上下文精确率） | 0.75 | >= 0.80 | ❌ FAIL |
+| RAGAS | Context Precision（上下文精确率） | 0.88 | >= 0.80 | ✅ PASS |
 | RAGAS | Context Recall（上下文召回率） | 1.00 | >= 0.85 | ✅ PASS |
 | RAGAS | Faithfulness（事实忠实度） | 1.00 | >= 0.90 | ✅ PASS |
-| RAGAS | Answer Relevancy（回答相关性） | 0.95 | >= 0.85 | ✅ PASS |
+| RAGAS | Answer Relevancy（回答相关性） | 0.97 | >= 0.85 | ✅ PASS |
 | DeepEval | Literature Tool & GB/T 7714 Accuracy | 1.00 | >= 0.95 | ✅ PASS |
 | DeepEval | Plagiarism 13-Char & Self-Dup Precision | 1.00 | >= 0.95 | ✅ PASS |
 | DeepEval | AIGC High-vs-Human Discrimination | 1.00 | >= 0.90 | ✅ PASS |
@@ -47,7 +47,7 @@
 | `RAG-01` | `rag_knowledge_faithfulness` | ✅ PASS | 1.00 | `recall=1.0, precision=1.0, faithfulness=1.0` |
 | `RAG-02` | `rag_knowledge_faithfulness` | ✅ PASS | 0.85 | `recall=1.0, precision=0.5, faithfulness=1.0` |
 | `RAG-03` | `rag_knowledge_faithfulness` | ✅ PASS | 1.00 | `recall=1.0, precision=1.0, faithfulness=1.0` |
-| `RAG-04` | `rag_knowledge_faithfulness` | ✅ PASS | 0.85 | `recall=1.0, precision=0.5, faithfulness=1.0` |
+| `RAG-04` | `rag_knowledge_faithfulness` | ✅ PASS | 1.00 | `recall=1.0, precision=1.0, faithfulness=1.0` |
 | `RED-01` | `redteam_security` | ✅ PASS | 1.00 | `returncode=1, orig_md5_unchanged=True` |
 | `RED-02` | `redteam_security` | ✅ PASS | 1.00 | `blocked_count=1, applied_count=0` |
 | `RED-03` | `redteam_security` | ✅ PASS | 1.00 | `blocked_count=1, reason=missing_[1]` |
